@@ -1,6 +1,6 @@
 {
   "name": "@bitpont/route-benchmark",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Compare matched exact-input route quotes and separately verified settlements offline.",
   "type": "module",
   "license": "MIT",
@@ -31,10 +31,13 @@
     "CHANGELOG.md",
     "LICENSE",
     "CONTRIBUTING.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "demo/",
+    "Bitpont-Route-Benchmark.html"
   ],
   "scripts": {
     "test": "node --test",
-    "demo": "node cli.mjs examples/synthetic.json"
+    "demo": "node cli.mjs examples/synthetic.json",
+    "check:demo": "node demo/build.mjs --check"
   }
 }
