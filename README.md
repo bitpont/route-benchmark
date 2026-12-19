@@ -67,6 +67,10 @@ All amounts are integer base-unit strings. For example, `"1000000"` represents o
 3. Freeze the matched quote set. Only then evaluate settlements. A complete settlement round needs a verified, finalized receipt for each matching quote with the same terms and quote ID. Each submission must occur from the decision through `decisionMs + maxSkewMs`, before quote expiry. Settlement must follow or equal submission and fall within `asOfMs`.
 4. Record failed or pending outcomes with `{"state":"failed"}` or `{"state":"pending"}` in the sample’s `settlement` field. The JSON report preserves exclusion reasons. Never infer a fill for a route that was only quoted.
 
+Record the provider from the verified receipt in `settlement.provider` whenever possible. A different provider excludes the settlement with `wrong-provider`. Older receipts without this field still count when the quote ID belongs to one provider across the whole dataset.
+
+For example, if Route A and Route B both use quote ID `42`, each finalized receipt for that ID needs its own provider identifier, even if the quotes appear in different rounds. A receipt without that evidence is excluded with `ambiguous-quote`. The quote comparison stays intact. If you cannot verify which provider issued a receipt, leave it out.
+
 ## Read the score
 
 ```text

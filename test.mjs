@@ -96,6 +96,58 @@ test('omitted, pending, late, mismatched and unverified receipts cannot change q
   }
 });
 
+test('shared quote IDs require provider evidence and cannot score swapped receipts', () => {
+  const data = oneRound();
+  const [a, b] = data.rounds[0].samples;
+  const original = compareRoutes(data);
+  b.quoteId = b.settlement.quoteId = a.quoteId;
+
+  const ambiguous = compareRoutes(data);
+  assert.deepEqual(ambiguous.quotes, original.quotes);
+  assert.deepEqual(ambiguous.settlements.rows, []);
+  assert.deepEqual(ambiguous.rounds[0].settlements.issues, [
+    { provider: 'route-a', reason: 'ambiguous-quote' },
+    { provider: 'route-b', reason: 'ambiguous-quote' }
+  ]);
+  a.settlement.provider = a.provider;
+  b.settlement.provider = b.provider;
+  assert.deepEqual(compareRoutes(data), original);
+
+  [a.settlement, b.settlement] = [b.settlement, a.settlement];
+  const swapped = compareRoutes(data);
+  assert.deepEqual(swapped.quotes, original.quotes);
+  assert.equal(swapped.settlements.matched, 0);
+  assert.deepEqual(swapped.rounds[0].settlements.issues, [
+    { provider: 'route-a', reason: 'wrong-provider' },
+    { provider: 'route-b', reason: 'wrong-provider' }
+  ]);
+});
+
+test('a provider collision in another round is detected in either order', () => {
+  const data = structuredClone(example);
+  const a = data.rounds[0].samples[0];
+  data.rounds[1].samples[1].quoteId = a.quoteId;
+  for (const rounds of [data.rounds, data.rounds.toReversed()]) {
+    const report = compareRoutes({ ...data, rounds });
+    assert.equal(report.quotes.matched, 2);
+    assert.equal(report.settlements.matched, 0);
+    assert.deepEqual(report.rounds.find(r => r.id === 'round-1').settlements.issues,
+      [{ provider: a.provider, reason: 'ambiguous-quote' }]);
+  }
+  a.settlement.provider = a.provider;
+  assert.equal(compareRoutes(data).settlements.matched, 1);
+});
+
+test('unique quote IDs still check any supplied provider', () => {
+  const data = oneRound();
+  const [a, b] = data.rounds[0].samples;
+  a.settlement.provider = b.provider;
+  assert.deepEqual(compareRoutes(data).rounds[0].settlements.issues,
+    [{ provider: a.provider, reason: 'wrong-provider' }]);
+  a.settlement.provider = '';
+  assert.throws(() => compareRoutes(data), /identifier/);
+});
+
 test('handles one base unit above the safe integer range without losing the winner', () => {
   const data = oneRound();
   const [a, b] = data.rounds[0].samples;
