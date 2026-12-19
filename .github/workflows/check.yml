@@ -1,4 +1,4 @@
-name: Check and release
+name: Check hosted Bitpont links
 on:
   pull_request:
   push:
@@ -6,50 +6,60 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - run: node --test
-      - run: node demo/build.mjs --check
-      - run: node cli.mjs examples/synthetic.json
-      - run: npm pack --ignore-scripts
-
-  release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'bitpont'
-    needs: test
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Pack the tested source
-        run: npm pack --ignore-scripts
-      - name: Publish when the version changes
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check hosted destinations, discovery and privacy offline
+        shell: bash
         run: |
-          set -euo pipefail
-          if git rev-parse --verify --quiet HEAD^ >/dev/null && git diff --quiet HEAD^ HEAD -- VERSION; then
-            echo "Version unchanged"
-            exit 0
-          fi
-          version="$(cat VERSION)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          grep -Fq "## $version " CHANGELOG.md
-          awk '/^## / {if (++n == 2) exit} n == 1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          grep -Fq "## $version " "$RUNNER_TEMP/notes.md"
-          gh release create "v$version" --target "$GITHUB_SHA" ./*.tgz Bitpont-Route-Benchmark.html --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"
+          python3 -I -S -B - <<'PY'
+          import json, subprocess, re
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          tracked = subprocess.check_output(['git', 'ls-files', '-z'], text=True).split('\0')[:-1]
+          assert sorted(tracked) == ['.gitattributes', '.github/ISSUE_TEMPLATE/bug.md', '.github/workflows/check.yml', '.gitignore', 'Bitpont-Route-Benchmark.html', 'CHANGELOG.md', 'CONTRIBUTING.md', 'LICENSE', 'README.md', 'SECURITY.md', 'VERSION', 'examples/client.json']
+          assert all(Path(name).is_file() and not Path(name).is_symlink() for name in tracked)
+
+          endpoint = 'https://www.bitpont.com/api/v1/mcp'
+          example = {'mcpServers': {'bitpont': {'url': endpoint}}}
+          assert Path('examples/client.json').read_text() == json.dumps(example, indent=2) + '\n'
+          readme = Path('README.md').read_text()
+          for value in [endpoint, 'bitpont_getTool', 'bitpont_callTool'] + ['bitpont_swapRouteObservations', 'bitpont_swapReceipt']:
+              assert value in readme, value
+
+          assert sorted(re.findall(r'\]\((https://[^)]+)\)', readme)) == ['https://www.bitpont.com/api/v1/agent/discovery/swap-observations?network=base', 'https://www.bitpont.com/developers/agent-recovery/', 'https://www.bitpont.com/fees/', 'https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/', 'https://www.bitpont.com/help/ai-agents/verified-swap-receipts/', 'https://www.bitpont.com/portfolio/activity/#portfolioSwapReceipt', 'https://www.bitpont.com/swap/sol/usdc/']
+
+          sample = json.loads(readme.split('```json\n')[1].split('```')[0])
+          assert sample == {'name': 'bitpont_swapRouteObservations', 'arguments': {'network': 'base'}}
+
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.urls = []
+
+              def handle_starttag(self, name, attrs):
+                  assert name in 'html head meta title style body main header a span article section svg path h1 h2 p strong small ol li footer'.split(), name
+                  for key, value in attrs:
+                      assert not key.startswith('on') and key not in ('src', 'srcset', 'ping', 'style')
+                      if key == 'href':
+                          assert name == 'a'
+                          self.urls.append(value)
+                      if key == 'http-equiv':
+                          assert value.lower() == 'content-security-policy'
+
+          page = Path('Bitpont-Route-Benchmark.html').read_text()
+          assert '<title>Bitpont Route Benchmark</title>' in page and "default-src 'none'" in page
+          assert 'name="referrer" content="no-referrer"' in page
+          assert 'url(' not in page.lower() and '@import' not in page.lower()
+          links = Links()
+          links.feed(page)
+          links.close()
+          assert sorted(links.urls) == ['https://www.bitpont.com/', 'https://www.bitpont.com/fees/', 'https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/', 'https://www.bitpont.com/portfolio/activity/#portfolioSwapReceipt', 'https://www.bitpont.com/swap/sol/usdc/']
+          print('Verified hosted navigation, discovery settings and static page.')
+          PY

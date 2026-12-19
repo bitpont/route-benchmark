@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "bitpont": {
+      "url": "https://www.bitpont.com/api/v1/mcp"
+    }
+  }
+}

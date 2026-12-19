@@ -1,20 +1,5 @@
-# Contribute to route-benchmark
+# Contribute to Bitpont Route Benchmark
 
-Use Node.js 24 or newer. From a clean checkout, run the offline suite and example.
+Check the [receipt guide](https://www.bitpont.com/help/ai-agents/verified-swap-receipts/) and the hosted MCP contract before editing. Keep estimates and verified settlement separate. Use only the hosted connection and synthetic inputs. The workflow checks files, destinations and connection settings without sending requests.
 
-```sh
-node --test
-node cli.mjs examples/synthetic.json
-```
-
-## A first contribution
-
-Document a paired example in which a provider has missing results for part of the window. Show what can be compared.
-
-Check existing issues before starting. Include the expected behavior and a minimal regression test. Use synthetic inputs for tests. Cite the source and limits of any public dataset. Keep account information, secrets and private logs out of examples, reports and tests. Follow [security reporting](SECURITY.md) for private issues.
-
-## Releases
-
-Review changes on the first Monday of each month. Skip an unchanged project. Update VERSION, package.json and the changelog together. Include the test output and any compatibility notes in the pull request. A reviewed version change merged into main triggers publication after the workflow checks pass. Verify the archive and examples at the released tag.
-
-See [LICENSE](LICENSE) for reuse terms.
+Remove any credentials, wallet details, transaction identifiers and logs from reports. See [security reporting](SECURITY.md).
