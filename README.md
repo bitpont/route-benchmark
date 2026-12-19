@@ -4,12 +4,6 @@ Did the route with the better quote also deliver more after costs? Compare recor
 
 The benchmark runs offline on Node.js 24 with no dependencies. It reads a local JSON file. A separate example can request a public quote when you explicitly pass `--live`. Neither tool signs or submits transactions.
 
-[**Download the interactive demo**](https://github.com/bitpont/route-benchmark/releases/download/v0.2.0/Bitpont-Route-Benchmark.html) and open the file in a browser. Change the cost of Route B and see when its better quote turns into a worse settlement. The example uses simulated routes and distinguishes matched quotes from completed trades.
-
-[![The first synthetic round shows a better quote and a lower payout after costs](demo/preview.png)](https://github.com/bitpont/route-benchmark/releases/download/v0.2.0/Bitpont-Route-Benchmark.html)
-
-The demo works offline. Run `node demo/build.mjs` to rebuild it or `node demo/build.mjs --check` to verify it against the library and fixtures.
-
 ## Use with Bitpont
 
 [Compare SOL to USDC on Bitpont ↗](https://www.bitpont.com/swap/sol/usdc/?utm_source=github&utm_medium=readme&utm_campaign=route-benchmark) · [Partner integrations](https://www.bitpont.com/business/?utm_source=github&utm_medium=readme&utm_campaign=route-benchmark&utm_content=partner)
@@ -19,6 +13,14 @@ Review a fresh estimate, the fee asset and the minimum received. A quote alone c
 The optional `node examples/bitpont.mjs --live` example requests one SOL to USDC quote using public data. It requires no wallet. Supply independently measured times and external costs before adding a sample to a benchmark.
 
 The local analysis is free. [Route and network fees](https://www.bitpont.com/fees/) can apply when you transact. The links include this project’s campaign name and carry no receipt or wallet data.
+
+## Offline demo
+
+[**Download the interactive demo**](https://github.com/bitpont/route-benchmark/releases/download/v0.2.0/Bitpont-Route-Benchmark.html) and open the file in a browser. Change the cost of Route B and see when its better quote turns into a worse settlement. The example uses simulated routes and distinguishes matched quotes from completed trades.
+
+[![The first synthetic round shows a better quote and a lower payout after costs](demo/preview.png)](https://github.com/bitpont/route-benchmark/releases/download/v0.2.0/Bitpont-Route-Benchmark.html)
+
+The demo works offline. Run `node demo/build.mjs` to rebuild it or `node demo/build.mjs --check` to verify it against the library and fixtures.
 
 ## Run the synthetic example
 
