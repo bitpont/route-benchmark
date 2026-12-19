@@ -10,6 +10,8 @@ export interface Terms {
 export type Settlement = { state: 'pending' | 'failed' } | {
   state: 'finalized';
   verified: boolean;
+  /** Required for scoring when multiple providers use this quote ID in the dataset. */
+  provider?: string;
   quoteId: string;
   receiptId: string;
   terms: Terms;

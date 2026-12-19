@@ -44,14 +44,15 @@ function sameTerms(left, right) {
   return termKeys.every(key => left[key] === right[key]);
 }
 
-function validateSample(sample, quoteIds, receiptIds) {
+function validateSample(sample, quoteProviders, receiptIds) {
   const keys = ['provider', 'quoteId', 'terms', 'quotedMs', 'receivedMs', 'expiresMs', 'amountOut', 'externalCost'];
   if (Object.hasOwn(sample, 'settlement')) keys.push('settlement');
   shape(sample, keys, 'quote');
   identifier(sample.provider);
-  const quoteKey = JSON.stringify([sample.provider, identifier(sample.quoteId)]);
-  check(!quoteIds.has(quoteKey), 'Repeated provider quote ID.');
-  quoteIds.add(quoteKey);
+  const owners = quoteProviders.get(identifier(sample.quoteId)) ?? new Set();
+  check(!owners.has(sample.provider), 'Repeated provider quote ID.');
+  owners.add(sample.provider);
+  quoteProviders.set(sample.quoteId, owners);
   validateTerms(sample.terms);
   for (const key of ['quotedMs', 'receivedMs', 'expiresMs']) integer(sample[key]);
   check(sample.quotedMs <= sample.receivedMs, 'Quote received before creation.');
@@ -64,8 +65,13 @@ function validateSample(sample, quoteIds, receiptIds) {
     shape(receipt, ['state'], 'unsettled observation');
     return;
   }
-  shape(receipt, ['state', 'verified', 'quoteId', 'receiptId', 'terms', 'submittedMs', 'settledMs',
-    'amountOut', 'externalCost'], 'settlement');
+  const receiptKeys = ['state', 'verified', 'quoteId', 'receiptId', 'terms', 'submittedMs', 'settledMs',
+    'amountOut', 'externalCost'];
+  if (Object.hasOwn(receipt, 'provider')) {
+    identifier(receipt.provider);
+    receiptKeys.push('provider');
+  }
+  shape(receipt, receiptKeys, 'settlement');
   check(receipt.state === 'finalized' && typeof receipt.verified === 'boolean', 'Invalid settlement state.');
   identifier(receipt.quoteId);
   check(!receiptIds.has(identifier(receipt.receiptId)), 'Repeated receipt ID.');
@@ -87,12 +93,17 @@ function quoteIssue(sample, at, config) {
   return null;
 }
 
-function settlementIssue(sample, at, config) {
+function settlementIssue(sample, at, config, quoteProviders) {
   const receipt = sample.settlement;
   if (!receipt) return 'missing';
   if (receipt.state !== 'finalized') return receipt.state;
   if (!receipt.verified) return 'unverified';
   if (receipt.quoteId !== sample.quoteId) return 'wrong-quote';
+  if (Object.hasOwn(receipt, 'provider')) {
+    if (receipt.provider !== sample.provider) return 'wrong-provider';
+  } else if (quoteProviders.get(sample.quoteId).size > 1) {
+    return 'ambiguous-quote';
+  }
   if (!sameTerms(receipt.terms, config.terms)) return 'terms-mismatch';
   if (receipt.submittedMs < at || receipt.submittedMs - at > config.maxSkewMs ||
       receipt.submittedMs >= sample.expiresMs) return 'outside-submit-window';
@@ -105,11 +116,10 @@ function spread(samples, key) {
   return Math.max(...times) - Math.min(...times);
 }
 
-function match(samples, config, at, settled) {
+function match(samples, config, at, settled, quoteProviders) {
   const issues = [];
-  const issueFor = settled ? settlementIssue : quoteIssue;
   for (const [i, sample] of samples.entries()) {
-    const reason = issueFor(sample, at, config);
+    const reason = settled ? settlementIssue(sample, at, config, quoteProviders) : quoteIssue(sample, at, config);
     if (reason) issues.push({ provider: config.providers[i], reason });
   }
   if (!settled && !issues.length &&
@@ -157,8 +167,9 @@ export function compareRoutes(config) {
   validateTerms(terms);
   for (const value of [asOfMs, maxAgeMs, maxSkewMs]) integer(value);
   check(Array.isArray(config.rounds) && config.rounds.length > 0, 'Expected at least one round.');
-  const ids = new Set(), quoteIds = new Set(), receiptIds = new Set();
-  const rounds = config.rounds.map(round => {
+  // Index every provider before scoring. A later round can reuse another provider's quote ID.
+  const ids = new Set(), quoteProviders = new Map(), receiptIds = new Set();
+  const validated = config.rounds.map(round => {
     shape(round, ['id', 'decisionMs', 'samples'], 'round');
     const { id, decisionMs, samples } = round;
     integer(decisionMs, asOfMs);
@@ -167,16 +178,17 @@ export function compareRoutes(config) {
     check(Array.isArray(samples), 'Expected a sample array.');
     const byProvider = new Map();
     for (const sample of samples) {
-      validateSample(sample, quoteIds, receiptIds);
+      validateSample(sample, quoteProviders, receiptIds);
       check(providers.includes(sample.provider), 'Undeclared provider.');
       check(!byProvider.has(sample.provider), 'Duplicate provider in a round.');
       byProvider.set(sample.provider, sample);
     }
-    // The full provider set and decision cutoff are fixed before any outcome
-    // is examined. Missing or later receipts never change the quoted cohort.
-    const ordered = providers.map(provider => byProvider.get(provider));
+    return { id, decisionMs, ordered: providers.map(provider => byProvider.get(provider)) };
+  });
+  const rounds = validated.map(({ id, decisionMs, ordered }) => {
+    // Missing or ambiguous receipts never change the quoted cohort.
     const quotes = match(ordered, config, decisionMs, false);
-    const settlements = quotes.matched ? match(ordered, config, decisionMs, true) : null;
+    const settlements = quotes.matched ? match(ordered, config, decisionMs, true, quoteProviders) : null;
     return { id, decisionMs, quotes, settlements };
   });
   return {
