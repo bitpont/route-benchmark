@@ -8,7 +8,9 @@ A better estimate can still deliver less. On Bitpont.com, compare the same exact
 
 [Inspect the public Base observations](https://www.bitpont.com/api/v1/agent/discovery/swap-observations?network=base) for the observation window, quote attempts and coverage flags. This read sends only the network name. A sample with zero attempts cannot establish a success rate. If `coverage.settlement` is false, the service has no settlement coverage for that sample. Null counts are unknown.
 
-To make this check through [hosted MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/), use Streamable HTTP at `https://www.bitpont.com/api/v1/mcp`. Clients supporting `mcpServers` can merge the [Bitpont entry](examples/client.json). Keep credentials out of configuration files.
+To make this check through [hosted MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/), use Streamable HTTP at `https://www.bitpont.com/api/v1/mcp?catalog=compact`. Clients supporting `mcpServers` can merge the [Bitpont entry](examples/client.json). Keep credentials out of configuration files.
+
+Keep `?catalog=compact` for this example. It exposes three helpers, including a dispatcher. Require approval for each `bitpont_callTool` request. If your client cannot show the target and arguments before approval, use the public observations link above instead.
 
 1. Inspect `bitpont_swapRouteObservations` with `bitpont_getTool`. Confirm a public, read-only lookup with scope `discovery:read` and required field `network`.
 2. Review the following arguments for `bitpont_callTool`. Approve only that lookup. Stop if the contract differs or the service is unavailable.

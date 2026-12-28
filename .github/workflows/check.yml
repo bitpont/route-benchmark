@@ -26,11 +26,12 @@ jobs:
           assert sorted(tracked) == ['.gitattributes', '.github/ISSUE_TEMPLATE/bug.md', '.github/workflows/check.yml', '.gitignore', 'Bitpont-Route-Benchmark.html', 'CHANGELOG.md', 'CONTRIBUTING.md', 'LICENSE', 'README.md', 'SECURITY.md', 'VERSION', 'examples/client.json']
           assert all(Path(name).is_file() and not Path(name).is_symlink() for name in tracked)
 
-          endpoint = 'https://www.bitpont.com/api/v1/mcp'
+          endpoint = 'https://www.bitpont.com/api/v1/mcp?catalog=compact'
           example = {'mcpServers': {'bitpont': {'url': endpoint}}}
           assert Path('examples/client.json').read_text() == json.dumps(example, indent=2) + '\n'
           readme = Path('README.md').read_text()
-          for value in [endpoint, 'bitpont_getTool', 'bitpont_callTool'] + ['bitpont_swapRouteObservations', 'bitpont_swapReceipt']:
+          assert readme.count(endpoint.split("?")[0]) == 1 and f"`{endpoint}`" in readme, "Use the exact compact URL in the guide"
+          for value in ['bitpont_getTool', 'bitpont_callTool'] + ['bitpont_swapRouteObservations', 'bitpont_swapReceipt']:
               assert value in readme, value
 
           assert sorted(re.findall(r'\]\((https://[^)]+)\)', readme)) == ['https://www.bitpont.com/api/v1/agent/discovery/swap-observations?network=base', 'https://www.bitpont.com/developers/agent-recovery/', 'https://www.bitpont.com/fees/', 'https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/', 'https://www.bitpont.com/help/ai-agents/verified-swap-receipts/', 'https://www.bitpont.com/portfolio/activity/#portfolioSwapReceipt', 'https://www.bitpont.com/swap/sol/usdc/']
