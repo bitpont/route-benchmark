@@ -36,8 +36,22 @@ jobs:
 
           assert sorted(re.findall(r'\]\((https://[^)]+)\)', readme)) == ['https://www.bitpont.com/api/v1/agent/discovery/swap-observations?network=base', 'https://www.bitpont.com/developers/agent-recovery/', 'https://www.bitpont.com/fees/', 'https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/', 'https://www.bitpont.com/help/ai-agents/verified-swap-receipts/', 'https://www.bitpont.com/portfolio/activity/#portfolioSwapReceipt', 'https://www.bitpont.com/swap/sol/usdc/']
 
-          sample = json.loads(readme.split('```json\n')[1].split('```')[0])
-          assert sample == {'name': 'bitpont_swapRouteObservations', 'arguments': {'network': 'base'}}
+          def unique(pairs):
+              result = dict(pairs)
+              assert len(result) == len(pairs), "Duplicate JSON key in MCP example"
+              return result
+
+          # Check both complete tools/call params, including the dispatcher envelope.
+          assert len(re.findall(r'^\s*(?:\x60{3}|~~~)', readme, re.M)) == 4, "Review the example count"
+          blocks = re.findall(r'^\x60{3}json\n(.*?)\n\x60{3}$', readme, re.M | re.S)
+          inspect, dispatch = [json.loads(block, object_pairs_hook=unique) for block in blocks]
+          route = 'bitpont_swapRouteObservations'
+          assert inspect == {'name': 'bitpont_getTool', 'arguments': {'name': route}}
+          assert dispatch == {'name': 'bitpont_callTool', 'arguments': {
+              'name': route, 'arguments': {'network': 'base'}}}
+          for field in ('method: GET', 'scope: discovery:read', 'publicAccess: true',
+                        'annotations.readOnlyHint: true', 'annotations.destructiveHint: false'):
+              assert f"`{field}`" in readme, field
 
           class Links(HTMLParser):
               def __init__(self):
