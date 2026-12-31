@@ -45,7 +45,7 @@ Check for errors again. Confirm `data.network` is `base` before using `data.quot
 
 ## Check what settled
 
-For a supported Bitpont swap, open **Trade receipt** in Portfolio Activity in the original workspace. Enter the execution ID and choose **Check receipt**. Inspect `bitpont_swapReceipt` through discovery before using a trusted client. Do not send receipts, wallet details or workspace secrets to a public issue or chat.
+For a supported Bitpont swap, open **Trade receipt** in Portfolio Activity. If the form is hidden, find **Financial tasks & trade receipts** and select **Open workspace** with the original private workspace key. Enter the execution ID and choose **Check receipt**. Inspect `bitpont_swapReceipt` through discovery before using a trusted client. Do not send receipts, wallet details or workspace secrets to a public issue or chat.
 
 - Match the execution ID, venue, network, wallet, transaction ID and both token identities to the reviewed swap. Require `state` to be `finalized` before comparing amounts.
 - Compare `actualOutput` with `minimumOutput` as integers in the output token’s base units. If either is null, leave the comparison unknown. Never substitute `walletDelta` for missing output. Gas, rent or wrapping can change the wallet balance.
